@@ -394,6 +394,27 @@ Safety rules stayed in `CLAUDE.md` (control-path blocking ban, calibration lock)
     15.3 s on TLS, 21 s on plain). Stack min free still 5112 B.
   - EMQX: `tcp:caddy`, .187, subscription present, counters unchanged. HA:
     no FridgeCTL entity unavailable. Heap 93.2 KB free.
+- **Let's Encrypt Gen Y roots added to the CA bundle** (same evening).
+  The certificate chain is leaf → YE2 → Root YE. IDF 5.5's bundle stops
+  at ISRG Root X1/X2, so the device validated only through the YE-by-X2
+  and X2-by-X1 cross-signs the proxy also sends (valid to 2032-09).
+  `certs/letsencrypt-gen-y-roots.pem` (Root YE ECDSA P-384, Root YR RSA
+  4096, both valid to 2045-09-02) is merged into the bundle via
+  `CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE`.
+  - Checks before flashing:
+    - Fingerprints match the values from letsencrypt.org, and both self-signatures verify.
+    - Root YE's SPKI (`b0292ae5…`) equals the cross-signed Root YE the proxy serves.
+    - `openssl verify` with Root YE as the only trust anchor accepts the live leaf → YE2 chain.
+    - Root YR couldn't be cross-checked locally; the MQTT chain doesn't use it.
+  - The generated `x509_crt_bundle` lists 152 roots: the first u32 offset ÷ 4 is the count. The
+    Root YE/YR entries hold the same SPKIs as the PEM. The first build
+    after the sdkconfig change was a full rebuild (735 s).
+  - **OTA'd twice (both slots)**. Both health checks PASSED. Certificate validated at
+    5.7 s, connected at 6.9 s, stack min free 5112 B, heap 93.2 KB free
+    (largest block 80-90 KB between boots). EMQX: `tcp:caddy`, .187,
+    `fridgectl/+/cmd`. Counters unchanged; no HA entity unavailable.
+  - A live connect still anchors at X1, because the server sends the long chain.
+    Root YE only takes over if the cross-signs disappear from it.
 
 ## Hardware-verified (2026-11-15, device moved to 192.168.20.187)
 
