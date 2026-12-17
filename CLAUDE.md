@@ -119,6 +119,12 @@ The HTTP server exposes a 2-stage interface (entity data comes from the same
   `CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE` (IDF 5.5's list stops at X1/X2).
   Like rollback, **check it after any IDF bump**:
   `grep CUSTOM_CERTIFICATE_BUNDLE sdkconfig.fridgectl` must show `=y`.
+  **Stale-bundle trap:** PlatformIO's `generate_mbedtls_bundle()` skips
+  generation if `<build_dir>/fridgectl/x509_crt_bundle` already exists. A
+  build can therefore report SUCCESS on an old bundle. After changing the
+  certificate set, delete that file (and `x509_crt_bundle.S`) before
+  building. Then confirm in the image itself, not in a build file:
+  `grep -a -c "Root YE" <build_dir>/fridgectl/firmware.bin` must give 1.
   Hostname is verified (connect by name, not IP). Dates aren't (no
   `MBEDTLS_HAVE_TIME_DATE`, no SNTP). The TLS buffers (16 KB in / 4 KB out)
   stay allocated while connected: the live session costs ~34 KB of heap

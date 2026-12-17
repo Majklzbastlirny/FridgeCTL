@@ -415,6 +415,17 @@ Safety rules stayed in `CLAUDE.md` (control-path blocking ban, calibration lock)
     `fridgectl/+/cmd`. Counters unchanged; no HA entity unavailable.
   - A live connect still anchors at X1, because the server sends the long chain.
     Root YE only takes over if the cross-signs disappear from it.
+  - **Stale-bundle trap, checked afterwards.** PlatformIO's
+    `generate_mbedtls_bundle()` (pioarduino `builder/frameworks/espidf.py`)
+    returns early when `$BUILD_DIR/x509_crt_bundle` exists. `C:\pb\fc2`
+    still held the 2026-11-15 copy (68,983 B, no Gen Y). On this build
+    the full rebuild had ESP-IDF's CMake rewrite `x509_crt_bundle.S` from
+    the new `esp-idf/mbedtls/x509_crt_bundle`, so the **flashed image
+    holds the new 152-root bundle whole** (byte match at image offset
+    118000), and the old one appears nowhere in it. The stale file was then
+    deleted and the project rebuilt. PlatformIO regenerated its bundle,
+    byte-identical to CMake's, at the same image offset; only the build
+    time, ELF hash and relinked code bytes changed. No reflash needed.
 
 ## Hardware-verified (2026-11-15, device moved to 192.168.20.187)
 
