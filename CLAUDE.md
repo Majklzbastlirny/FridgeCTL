@@ -116,7 +116,10 @@ The HTTP server exposes a 2-stage interface (entity data comes from the same
   esp-mqtt task an 8 KB stack; plain `mqtt://` keeps the default config.
   Hostname is verified (connect by name, not IP). Dates aren't (no
   `MBEDTLS_HAVE_TIME_DATE`, no SNTP). The TLS buffers (16 KB in / 4 KB out)
-  stay allocated while connected.
+  stay allocated while connected: the live session costs ~34 KB of heap
+  (93 KB free remain). **Since 2026-12-17 the device runs on `mqtts://`
+  via the router's TLS proxy, from NVS-saved settings**, so changing
+  secrets.h no longer moves it. Rollback is "Use firmware defaults".
   **Precedence: saved settings win over secrets.h.** Once anything has been
   saved, reflashing with a changed secrets.h does NOT change the network
   until "Use firmware defaults". The page and the boot log say which is in

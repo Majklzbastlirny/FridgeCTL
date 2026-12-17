@@ -351,12 +351,31 @@ Safety rules stayed in `CLAUDE.md` (control-path blocking ban, calibration lock)
   `fridgectl/+/cmd` subscription. `authorization.deny` and
   `packets.publish.auth_error` stayed 0, and no FridgeCTL HA entity went
   unavailable.
-- Switching the URI to the TLS proxy's `mqtts://<hostname>:8883` is a
-  separate step that needs the user's OK. That host is Caddy on the router:
-  it terminates TLS on 8883 and forwards plain MQTT to EMQX listener
-  `tcp:caddy`. Saving it pins all network settings in NVS (`saved:true`).
-  OTA rollback cannot undo it: **Use firmware defaults** (`{"reset":true}`)
-  returns the device to the secrets.h `mqtt://` broker.
+- **Switched to TLS** (same day, user's OK): the URI was saved through
+  `/api/net` as the TLS proxy's `mqtts://<hostname>:8883`. That host is
+  Caddy on the router. It terminates TLS on 8883 with a Let's Encrypt
+  certificate and forwards plain MQTT with PROXY protocol to the EMQX
+  listener `tcp:caddy`.
+  - Boot log: `network settings from web UI (NVS)`. The first attempt at
+    0.84 s fails DNS (`getaddrinfo() returns 202`) because there is no IP
+    yet (same early start as above). The retry gives
+    `esp-x509-crt-bundle: Certificate validated` at 14.1 s and connected at
+    15.3 s.
+  - esp-mqtt task stack (now 8192): **5112 B** min free, so it peaked at
+    ~3.1 KB, about 0.3 KB above plain. The 6144 default would also have
+    fit; 8192 is margin.
+  - Heap after connect: **93.2 KB free / 90.1 KB largest block**, down from
+    127.7 / 110.6 KB on plain. The live TLS session therefore holds
+    ~34 KB, mostly the 16 KB in + 4 KB out record buffers.
+  - EMQX: `ESP32_9eA008` on listener `tcp:caddy`, IP `192.168.20.187` (the
+    real client IP via PROXY protocol), `connected_at` after the save,
+    `fridgectl/+/cmd` subscribed. It is the only client from .187 (no stale
+    plain session). `authorization.deny`, `packets.publish.auth_error` and
+    `authentication.failure` did not change. No FridgeCTL HA entity is
+    unavailable, and telemetry is updating.
+  - Settings are now pinned in NVS (`saved:true`). OTA rollback cannot undo
+    this. **Rollback** = **Use firmware defaults** (`{"reset":true}`), which
+    returns the device to the secrets.h `mqtt://` broker.
 
 ## Hardware-verified (2026-11-15, device moved to 192.168.20.187)
 
