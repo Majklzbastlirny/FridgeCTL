@@ -120,6 +120,9 @@ The HTTP server exposes a 2-stage interface (entity data comes from the same
   (93 KB free remain). **Since 2026-12-17 the device runs on `mqtts://`
   via the router's TLS proxy, from NVS-saved settings**, so changing
   secrets.h no longer moves it. Rollback is "Use firmware defaults".
+  The MQTT client starts on the first `IP_EVENT_STA_GOT_IP`, not at boot
+  (2026-12-17). Before that, its first attempt ran before DHCP and cost a
+  10 s timeout plus a 10 s retry delay. It now connects ~6.6 s after boot.
   **Precedence: saved settings win over secrets.h.** Once anything has been
   saved, reflashing with a changed secrets.h does NOT change the network
   until "Use firmware defaults". The page and the boot log say which is in

@@ -344,7 +344,8 @@ Safety rules stayed in `CLAUDE.md` (control-path blocking ban, calibration lock)
     the flash).
   - The first connect always times out (10 s) because `mqtt_net_start()`
     runs at ~0.9 s, before DHCP (~2.1 s). The retry 10 s later connects.
-    This is pre-existing behaviour, not caused by TLS.
+    This is pre-existing behaviour, not caused by TLS. It was fixed later
+    the same day; see the last bullet of this section.
 - `/api/net` rejects `http://x` and a bare `mqtts://` with the new message
   and no reboot (uptime kept counting, settings unchanged).
 - The EMQX client `ESP32_9eA008` came back on `tcp:default` with its
@@ -376,6 +377,23 @@ Safety rules stayed in `CLAUDE.md` (control-path blocking ban, calibration lock)
   - Settings are now pinned in NVS (`saved:true`). OTA rollback cannot undo
     this. **Rollback** = **Use firmware defaults** (`{"reset":true}`), which
     returns the device to the secrets.h `mqtt://` broker.
+- **MQTT now starts on the first IP.** `mqtt_net_start()` only inits the
+  client and registers an `IP_EVENT_STA_GOT_IP` handler.
+  `start_client_once()` (atomic, because app_main and the 2304 B event-loop
+  task can both call it) starts the client when the first IP arrives.
+  After that, esp-mqtt handles every reconnect itself, WiFi drops included.
+  If WiFi never comes up, MQTT never starts, which is fine: the fridge
+  runs offline.
+  - **OTA'd twice, so both slots hold this build.** An OTA always writes the
+    slot that isn't running, and both boots went through PENDING_VERIFY.
+    The pre-TLS image (a84cd0b) is gone, so a fallback can no longer land
+    on firmware that can't do `mqtts://`.
+  - Both health checks PASSED (38.2 s). Boot log: `client ready ...
+    starts when WiFi has an IP` at 0.9 s, `Got IP` and `client started` at
+    2.1 s, certificate validated at 5.4 s, connected at **6.6 s** (was
+    15.3 s on TLS, 21 s on plain). Stack min free still 5112 B.
+  - EMQX: `tcp:caddy`, .187, subscription present, counters unchanged. HA:
+    no FridgeCTL entity unavailable. Heap 93.2 KB free.
 
 ## Hardware-verified (2026-11-15, device moved to 192.168.20.187)
 

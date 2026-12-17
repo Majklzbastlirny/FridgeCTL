@@ -11,6 +11,8 @@
 
 #include "mqtt_client.h"
 #include "esp_crt_bundle.h"
+#include "esp_event.h"
+#include "esp_netif.h"     // IP_EVENT
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_heap_caps.h"
@@ -21,6 +23,7 @@
 #include <strings.h>   // strncasecmp
 #include <stdio.h>
 #include <math.h>
+#include <atomic>
 
 static const char *TAG = "mqtt";
 static esp_mqtt_client_handle_t s_client = nullptr;
@@ -507,6 +510,19 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
     }
 }
 
+// Starts the client exactly once. Called from app_main (mqtt_net_start)
+// and from the default event loop task (on_sta_got_ip), hence the atomic.
+// That task has a small stack (2304 B): keep this light.
+static std::atomic<bool> s_started{false};
+static void start_client_once(void) {
+    if (s_started.exchange(true)) return;
+    esp_mqtt_client_start(s_client);
+    ESP_LOGI(TAG, "client started -> %s", net_cfg().mqtt_uri);
+}
+static void on_sta_got_ip(void *, esp_event_base_t, int32_t, void *) {
+    start_client_once();
+}
+
 void mqtt_net_start(void) {
     // Web-UI saved settings, else secrets.h (see net_cfg). net_cfg() is
     // static storage, so the pointers stay valid for the client's lifetime.
@@ -536,8 +552,18 @@ void mqtt_net_start(void) {
 
     s_client = esp_mqtt_client_init(&cfg);
     esp_mqtt_client_register_event(s_client, MQTT_EVENT_ANY, mqtt_event_handler, nullptr);
-    esp_mqtt_client_start(s_client);
-    ESP_LOGI(TAG, "client started -> %s", nc.mqtt_uri);
+
+    // Start on the first IP, not here. Started at boot (~0.9 s), the first
+    // attempt ran before DHCP (~2 s): plain TCP waited out the 10 s network
+    // timeout, mqtts:// failed DNS at once, and both then sat out the 10 s
+    // reconnect delay, so MQTT came up at 15-21 s. After the first start
+    // esp-mqtt handles every reconnect itself, WiFi drops included.
+    esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
+                                        on_sta_got_ip, nullptr, nullptr);
+    bool have_ip;
+    { StateGuard l; have_ip = g.wifi_connected; }
+    if (have_ip) start_client_once();   // IP came first; never at boot today
+    else ESP_LOGI(TAG, "client ready -> %s, starts when WiFi has an IP", nc.mqtt_uri);
 }
 
 // ================================================================
