@@ -114,6 +114,11 @@ The HTTP server exposes a 2-stage interface (entity data comes from the same
   The URI may be `mqtt://` or `mqtts://` (2026-12-17). `mqtts://` attaches
   the full ESP-IDF CA bundle (`esp_crt_bundle_attach`) and gives the
   esp-mqtt task an 8 KB stack; plain `mqtt://` keeps the default config.
+  The bundle also carries Let's Encrypt's Gen Y roots (Root YE/YR) from
+  `certs/letsencrypt-gen-y-roots.pem` via
+  `CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE` (IDF 5.5's list stops at X1/X2).
+  Like rollback, **check it after any IDF bump**:
+  `grep CUSTOM_CERTIFICATE_BUNDLE sdkconfig.fridgectl` must show `=y`.
   Hostname is verified (connect by name, not IP). Dates aren't (no
   `MBEDTLS_HAVE_TIME_DATE`, no SNTP). The TLS buffers (16 KB in / 4 KB out)
   stay allocated while connected: the live session costs ~34 KB of heap

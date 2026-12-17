@@ -31,6 +31,18 @@ CONFIG_FREERTOS_HZ=1000
 CONFIG_COMPILER_CXX_EXCEPTIONS=n
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 
+# ---- TLS certificate bundle (mqtts://) ----
+# IDF's full CA bundle plus Let's Encrypt's Gen Y roots (Root YE, ECDSA;
+# Root YR, RSA). The IDF 5.5 bundle has ISRG Root X1/X2 but not these, so
+# without them a Gen Y certificate only validates while the server also
+# sends the YE-by-X2 / X2-by-X1 cross-signs (valid to 2032-09). The path is
+# relative to the project root. An existing "# ... is not set" line in
+# sdkconfig.fridgectl wins over this file: check it after any IDF bump.
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
+CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CUSTOM_CERTIFICATE_BUNDLE_PATH="certs/letsencrypt-gen-y-roots.pem"
+
 # ---- HTTP server (used for OTA upload endpoint) ----
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
 
