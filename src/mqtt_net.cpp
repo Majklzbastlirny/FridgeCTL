@@ -10,6 +10,7 @@
 #include "diag.h"
 
 #include "mqtt_client.h"
+#include "esp_crt_bundle.h"
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_heap_caps.h"
@@ -488,7 +489,10 @@ static void mqtt_event_handler(void *handler_args, esp_event_base_t base,
         esp_mqtt_client_subscribe(s_client, DEVICE_ID "/+/cmd", 0);
         publish_discovery();
         mqtt_publish_all_states();
-        ESP_LOGI(TAG, "connected, subscribed to commands");
+        // Stack low-water of the esp-mqtt task: covers the TLS handshake
+        // (when mqtts://) and the discovery burst above. ESP-IDF counts bytes.
+        ESP_LOGI(TAG, "connected, subscribed to commands (task stack min free %u B)",
+                 (unsigned)uxTaskGetStackHighWaterMark(nullptr));
         break;
     case MQTT_EVENT_DISCONNECTED:
         s_connected = false;
@@ -509,6 +513,17 @@ void mqtt_net_start(void) {
     const NetCfg &nc = net_cfg();
     esp_mqtt_client_config_t cfg = {};
     cfg.broker.address.uri = nc.mqtt_uri;
+    // mqtts:// = MQTT over TLS. The server certificate is verified against
+    // the built-in CA bundle (CONFIG_MBEDTLS_CERTIFICATE_BUNDLE, full set),
+    // and esp-tls checks the URI's hostname against it, so connect by name,
+    // not by IP. Validity dates are not checked (no MBEDTLS_HAVE_TIME_DATE),
+    // so no SNTP is needed. The handshake and certificate-chain checks run
+    // on the esp-mqtt task, so it gets 2 KB more than the 6144 B default.
+    // Plain mqtt:// keeps the default config.
+    if (strncasecmp(nc.mqtt_uri, "mqtts://", 8) == 0) {
+        cfg.broker.verification.crt_bundle_attach = esp_crt_bundle_attach;
+        cfg.task.stack_size = 8192;
+    }
     if (nc.mqtt_user[0]) {
         cfg.credentials.username = nc.mqtt_user;
         cfg.credentials.authentication.password = nc.mqtt_pass;

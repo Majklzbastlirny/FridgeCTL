@@ -331,6 +331,33 @@ Safety rules stayed in `CLAUDE.md` (control-path blocking ban, calibration lock)
 - `FREEZER TOO WARM` latches every cycle because peaks sit above −12 for
   more than 30 min. Suggested a −8 winter threshold so it means something.
 
+## Hardware-verified (2026-12-17, mqtts:// support)
+
+- **OTA'd to one slot** from uptime 1,228,509 s (14.2 days, zero resets).
+  Health check PASSED at 38.3 s and the image committed. It is still on
+  firmware defaults (`saved:false`) and plain `mqtt://192.168.20.2:1883`.
+  - Plain MQTT connected at 21.3 s with **3376 B** of esp-mqtt task stack
+    (default 6144) still free after the discovery burst. That is the
+    plain-TCP baseline for the TLS figure; the new "connected" log line
+    reports it.
+  - Heap after boot: 127.7 KB free, 110.6 KB largest block (124 KB before
+    the flash).
+  - The first connect always times out (10 s) because `mqtt_net_start()`
+    runs at ~0.9 s, before DHCP (~2.1 s). The retry 10 s later connects.
+    This is pre-existing behaviour, not caused by TLS.
+- `/api/net` rejects `http://x` and a bare `mqtts://` with the new message
+  and no reboot (uptime kept counting, settings unchanged).
+- The EMQX client `ESP32_9eA008` came back on `tcp:default` with its
+  `fridgectl/+/cmd` subscription. `authorization.deny` and
+  `packets.publish.auth_error` stayed 0, and no FridgeCTL HA entity went
+  unavailable.
+- Switching the URI to the TLS proxy's `mqtts://<hostname>:8883` is a
+  separate step that needs the user's OK. That host is Caddy on the router:
+  it terminates TLS on 8883 and forwards plain MQTT to EMQX listener
+  `tcp:caddy`. Saving it pins all network settings in NVS (`saved:true`).
+  OTA rollback cannot undo it: **Use firmware defaults** (`{"reset":true}`)
+  returns the device to the secrets.h `mqtt://` broker.
+
 ## Hardware-verified (2026-11-15, device moved to 192.168.20.187)
 
 - **Network move + web Network settings.** The device had been up 16.9 days

@@ -32,8 +32,9 @@ pio run                 # build (first build downloads toolchain, ~slow; after t
 pio run -t upload       # flash over USB
 pio device monitor      # serial @ 115200
 ```
-- Build is **verified passing**: Flash 57.9% (~890 KB of 1.5 MB app slot),
-  RAM 20.3% (66.6 KB — the jump from 13.2% is the 19 KB log ring in
+- Build is **verified passing**: Flash 63.0% (991 KB of 1.5 MB app slot;
+  67 KB of that is the CA bundle for `mqtts://`, linked since 2026-12-17),
+  RAM 20.5% (67.2 KB — the jump from 13.2% is the 19 KB log ring in
   `logbuf.cpp`). Two OTA app slots (`partitions.csv`), 4 MB flash. Device runs at
   `192.168.20.187` on the IoT network since 2026-11-15 (DHCP; earlier `.1.4`,
   `.1.75`, `.0.215` on the generic LAN; HA's IP Address sensor always has the
@@ -110,6 +111,12 @@ The HTTP server exposes a 2-stage interface (entity data comes from the same
   then `restart_pending` freezes the control loop, relays off, 3 s settle).
   `{"reset":true}` erases the namespace. Empty password fields keep the
   current value; over-long fields are rejected, never truncated.
+  The URI may be `mqtt://` or `mqtts://` (2026-12-17). `mqtts://` attaches
+  the full ESP-IDF CA bundle (`esp_crt_bundle_attach`) and gives the
+  esp-mqtt task an 8 KB stack; plain `mqtt://` keeps the default config.
+  Hostname is verified (connect by name, not IP). Dates aren't (no
+  `MBEDTLS_HAVE_TIME_DATE`, no SNTP). The TLS buffers (16 KB in / 4 KB out)
+  stay allocated while connected.
   **Precedence: saved settings win over secrets.h.** Once anything has been
   saved, reflashing with a changed secrets.h does NOT change the network
   until "Use firmware defaults". The page and the boot log say which is in

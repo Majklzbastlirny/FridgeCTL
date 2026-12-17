@@ -120,7 +120,7 @@ static const char *PAGE_CTRL =
 "<div id=net>"
 "<div class=row><span>WiFi SSID</span><input id=ns maxlength=32 autocomplete=off></div>"
 "<div class=row><span>WiFi password</span><input id=np type=password maxlength=64 autocomplete=new-password></div>"
-"<div class=row><span>MQTT broker URI</span><input id=nu maxlength=127 placeholder='mqtt://host:1883'></div>"
+"<div class=row><span>MQTT broker URI</span><input id=nu maxlength=127 placeholder='mqtt://host:1883 or mqtts://host:8883'></div>"
 "<div class=row><span>MQTT username</span><input id=nm maxlength=63 autocomplete=off></div>"
 "<div class=row><span>MQTT password</span><input id=nq type=password maxlength=63 autocomplete=new-password></div>"
 "<div class=note id=ni></div>"
@@ -713,8 +713,13 @@ static esp_err_t net_post(httpd_req_t *req) {
         httpd_resp_sendstr(req, "error: WiFi password must be 8-63 characters (or 64 hex digits)");
         return ESP_OK;
     }
-    if (strncmp(c.mqtt_uri, "mqtt://", 7) != 0 || !c.mqtt_uri[7]) {
-        httpd_resp_sendstr(req, "error: broker URI must look like mqtt://host:1883");
+    // mqtt:// = plain TCP, mqtts:// = TLS (verified against the CA bundle,
+    // so use the hostname on the certificate). A host must follow the scheme.
+    size_t sl = strncmp(c.mqtt_uri, "mqtt://", 7) == 0  ? 7
+              : strncmp(c.mqtt_uri, "mqtts://", 8) == 0 ? 8 : 0;
+    if (!sl || !c.mqtt_uri[sl]) {
+        httpd_resp_sendstr(req, "error: broker URI must look like mqtt://host:1883 "
+                                "or mqtts://host:8883");
         return ESP_OK;
     }
     if (pl) strlcpy(c.pass, pass, sizeof(c.pass));

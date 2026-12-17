@@ -158,6 +158,11 @@ network, so it may come back at a different address.
 - If you mistype the Wi-Fi details, the device can't join, but the fridge
   keeps working on its own. Connect your phone to **"Fridgectl Fallback
   Hotspot"**, open **`http://192.168.4.1/control`** and correct them.
+- The broker address is `mqtt://host:1883` (plain) or `mqtts://host:8883`
+  (encrypted with TLS). For `mqtts://` use the **name** on the broker's
+  certificate, not its IP address: the device checks the certificate against
+  its built-in list of public certificate authorities (e.g. Let's Encrypt)
+  and against that name.
 - Moving to a new MQTT broker means Home Assistant must use that broker too.
   Entities left on the old broker show as unavailable until you remove them.
 
